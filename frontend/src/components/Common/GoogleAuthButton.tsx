@@ -1,34 +1,9 @@
 import { Loader2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 
 import useAuth from "@/hooks/useAuth"
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (options: {
-            client_id: string
-            callback: (response: { credential?: string }) => void
-            use_fedcm_for_button?: boolean
-          }) => void
-          renderButton: (
-            element: HTMLElement,
-            options: {
-              locale?: string
-              shape?: string
-              size?: string
-              text?: string
-              theme?: string
-              width?: string
-            },
-          ) => void
-        }
-      }
-    }
-  }
-}
+export const GOOGLE_OAUTH_STATE_KEY = "tanilink:google-oauth-state"
 
 function GoogleLogo() {
   return (
@@ -53,112 +28,64 @@ function GoogleLogo() {
   )
 }
 
-function GoogleButtonLabel() {
-  return (
-    <span className="flex items-center gap-2">
-      <GoogleLogo />
-      Lanjutkan dengan Google
-    </span>
-  )
+function buildGoogleAuthUrl(clientId: string) {
+  const state = crypto.randomUUID()
+  sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state)
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: `${window.location.origin}/login`,
+    response_type: "id_token",
+    response_mode: "fragment",
+    scope: "openid email profile",
+    state,
+    nonce: state,
+    prompt: "select_account",
+  })
+
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
 }
 
 export function GoogleAuthButton() {
   const { googleLoginMutation } = useAuth()
-  const googleLoginMutate = googleLoginMutation.mutate
-  const buttonRef = useRef<HTMLDivElement | null>(null)
-  const [isGoogleReady, setIsGoogleReady] = useState(false)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+  const [googleAuthUrl] = useState(() =>
+    googleClientId ? buildGoogleAuthUrl(googleClientId) : null,
+  )
 
-  useEffect(() => {
-    setIsGoogleReady(false)
-    if (!googleClientId || !buttonRef.current) return
-
-    const renderGoogleButton = () => {
-      if (!window.google || !buttonRef.current) return
-      const hostElement = buttonRef.current
-      const buttonWidth = Math.max(
-        240,
-        Math.floor(hostElement.getBoundingClientRect().width),
-      )
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: (response) => {
-          if (response.credential) {
-            googleLoginMutate(response.credential)
-          }
-        },
-        use_fedcm_for_button: false,
-      })
-      hostElement.innerHTML = ""
-      window.google.accounts.id.renderButton(hostElement, {
-        locale: "id",
-        shape: "pill",
-        size: "large",
-        text: "continue_with",
-        theme: "outline",
-        width: String(buttonWidth),
-      })
-      setIsGoogleReady(true)
-    }
-
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    )
-    if (existingScript) {
-      renderGoogleButton()
-      existingScript.addEventListener("load", renderGoogleButton, {
-        once: true,
-      })
-      return () =>
-        existingScript.removeEventListener("load", renderGoogleButton)
-    }
-
-    const script = document.createElement("script")
-    script.src = "https://accounts.google.com/gsi/client"
-    script.async = true
-    script.defer = true
-    script.addEventListener("load", renderGoogleButton, { once: true })
-    document.head.appendChild(script)
-    return () => script.removeEventListener("load", renderGoogleButton)
-  }, [googleLoginMutate])
-
-  if (googleClientId) {
+  if (!googleClientId || !googleAuthUrl) {
     return (
-      <div className="relative h-12 w-full overflow-hidden rounded-full border border-[#d8ccb7] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
-        <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 text-sm font-medium text-[#17352b]"
-          aria-hidden="true"
-        >
-          {googleLoginMutation.isPending ? (
-            <Loader2 className="h-5 w-5 animate-spin text-[#17352b]" />
-          ) : !isGoogleReady ? (
-            <Loader2 className="h-5 w-5 animate-spin text-[#17352b]" />
-          ) : (
-            <>
-              <div className="absolute left-5 top-1/2 -translate-y-1/2">
-                <GoogleLogo />
-              </div>
-              Lanjutkan dengan Google
-            </>
-          )}
-        </div>
-        <div
-          ref={buttonRef}
-          className={`absolute inset-0 opacity-0 ${!isGoogleReady || googleLoginMutation.isPending ? "pointer-events-none" : ""}`}
-          aria-busy={!isGoogleReady || googleLoginMutation.isPending}
-        />
-      </div>
+      <button
+        type="button"
+        disabled
+        title="Set VITE_GOOGLE_CLIENT_ID untuk mengaktifkan Google OAuth."
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#d8ccb7] bg-[#fffaf2] px-4 text-sm font-medium text-[#8d8478]"
+      >
+        <GoogleLogo />
+        Lanjutkan dengan Google
+      </button>
     )
   }
 
   return (
-    <button
-      type="button"
-      disabled
-      title="Set VITE_GOOGLE_CLIENT_ID untuk mengaktifkan Google OAuth."
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#d8ccb7] bg-[#fffaf2] px-4 text-sm font-medium text-[#8d8478]"
+    <a
+      href={googleAuthUrl}
+      aria-disabled={googleLoginMutation.isPending}
+      onClick={(event) => {
+        if (googleLoginMutation.isPending) {
+          event.preventDefault()
+        }
+      }}
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#d8ccb7] bg-white px-5 text-sm font-medium text-[#17352b] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-colors hover:bg-[#fffaf2]"
     >
-      <GoogleButtonLabel />
-    </button>
+      {googleLoginMutation.isPending ? (
+        <Loader2 className="h-5 w-5 animate-spin text-[#17352b]" />
+      ) : (
+        <>
+          <GoogleLogo />
+          Lanjutkan dengan Google
+        </>
+      )}
+    </a>
   )
 }

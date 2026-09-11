@@ -38,10 +38,16 @@ The backend needs these to be correct in production:
 - `FRONTEND_HOST=https://<your-frontend>.onrender.com`
 - `BACKEND_CORS_ORIGINS=https://<your-frontend>.onrender.com`
 - `POSTGRES_*` values come from the Render Postgres database
+- `GOOGLE_CLIENT_ID` must match the frontend Google client ID
 
 The frontend needs:
 
 - `VITE_API_URL=https://<your-backend>.onrender.com`
+- `VITE_GOOGLE_CLIENT_ID` must match the backend Google client ID
+
+In Google Cloud Console, add this authorized redirect URI to the OAuth web client:
+
+`https://<your-frontend>.onrender.com/login`
 
 ## After the first deploy
 

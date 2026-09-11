@@ -4,12 +4,16 @@ import {
   Link as RouterLink,
   redirect,
 } from "@tanstack/react-router"
+import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import type { Body_login_login_access_token as AccessToken } from "@/client"
 import { AuthLayout } from "@/components/Common/AuthLayout"
-import { GoogleAuthButton } from "@/components/Common/GoogleAuthButton"
+import {
+  GOOGLE_OAUTH_STATE_KEY,
+  GoogleAuthButton,
+} from "@/components/Common/GoogleAuthButton"
 import {
   Form,
   FormControl,
@@ -21,8 +25,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import { APP_HOME_PATH, isLoggedIn } from "@/hooks/useAuth"
-import useAuth from "@/hooks/useAuth"
+import useAuth, { APP_HOME_PATH, isLoggedIn } from "@/hooks/useAuth"
+import useCustomToast from "@/hooks/useCustomToast"
 
 const formSchema = z.object({
   username: z.email(),
@@ -53,7 +57,39 @@ export const Route = createFileRoute("/login")({
 })
 
 function Login() {
-  const { loginMutation } = useAuth()
+  const { googleLoginMutation, loginMutation } = useAuth()
+  const { showErrorToast } = useCustomToast()
+  const googleCallbackHandled = useRef(false)
+  const googleLoginMutate = googleLoginMutation.mutate
+
+  useEffect(() => {
+    if (googleCallbackHandled.current) return
+
+    const searchParams = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(window.location.hash.slice(1))
+    const idToken = hashParams.get("id_token")
+    const error = hashParams.get("error") ?? searchParams.get("error")
+    if (!idToken && !error) return
+
+    googleCallbackHandled.current = true
+    const expectedState = sessionStorage.getItem(GOOGLE_OAUTH_STATE_KEY)
+    const returnedState = hashParams.get("state") ?? searchParams.get("state")
+    sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY)
+    window.history.replaceState(null, "", window.location.pathname)
+
+    if (error) {
+      showErrorToast("Google login dibatalkan.")
+      return
+    }
+
+    if (!idToken || !expectedState || returnedState !== expectedState) {
+      showErrorToast("Google login gagal. Silakan coba lagi.")
+      return
+    }
+
+    googleLoginMutate(idToken)
+  }, [googleLoginMutate, showErrorToast])
+
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
