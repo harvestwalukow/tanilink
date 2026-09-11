@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react"
 import { Loader2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 
 import useAuth from "@/hooks/useAuth"
 
@@ -66,9 +66,11 @@ export function GoogleAuthButton() {
   const { googleLoginMutation } = useAuth()
   const googleLoginMutate = googleLoginMutation.mutate
   const buttonRef = useRef<HTMLDivElement | null>(null)
+  const [isGoogleReady, setIsGoogleReady] = useState(false)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
   useEffect(() => {
+    setIsGoogleReady(false)
     if (!googleClientId || !buttonRef.current) return
 
     const renderGoogleButton = () => {
@@ -85,7 +87,7 @@ export function GoogleAuthButton() {
             googleLoginMutate(response.credential)
           }
         },
-        use_fedcm_for_button: true,
+        use_fedcm_for_button: false,
       })
       hostElement.innerHTML = ""
       window.google.accounts.id.renderButton(hostElement, {
@@ -96,6 +98,7 @@ export function GoogleAuthButton() {
         theme: "outline",
         width: String(buttonWidth),
       })
+      setIsGoogleReady(true)
     }
 
     const existingScript = document.querySelector<HTMLScriptElement>(
@@ -103,8 +106,11 @@ export function GoogleAuthButton() {
     )
     if (existingScript) {
       renderGoogleButton()
-      existingScript.addEventListener("load", renderGoogleButton, { once: true })
-      return () => existingScript.removeEventListener("load", renderGoogleButton)
+      existingScript.addEventListener("load", renderGoogleButton, {
+        once: true,
+      })
+      return () =>
+        existingScript.removeEventListener("load", renderGoogleButton)
     }
 
     const script = document.createElement("script")
@@ -114,7 +120,7 @@ export function GoogleAuthButton() {
     script.addEventListener("load", renderGoogleButton, { once: true })
     document.head.appendChild(script)
     return () => script.removeEventListener("load", renderGoogleButton)
-  }, [googleClientId, googleLoginMutate])
+  }, [googleLoginMutate])
 
   if (googleClientId) {
     return (
@@ -124,6 +130,8 @@ export function GoogleAuthButton() {
           aria-hidden="true"
         >
           {googleLoginMutation.isPending ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[#17352b]" />
+          ) : !isGoogleReady ? (
             <Loader2 className="h-5 w-5 animate-spin text-[#17352b]" />
           ) : (
             <>
@@ -136,8 +144,8 @@ export function GoogleAuthButton() {
         </div>
         <div
           ref={buttonRef}
-          className={`absolute inset-0 ${googleLoginMutation.isPending ? "pointer-events-none opacity-0" : "opacity-0"}`}
-          aria-busy={googleLoginMutation.isPending}
+          className={`absolute inset-0 opacity-0 ${!isGoogleReady || googleLoginMutation.isPending ? "pointer-events-none" : ""}`}
+          aria-busy={!isGoogleReady || googleLoginMutation.isPending}
         />
       </div>
     )
