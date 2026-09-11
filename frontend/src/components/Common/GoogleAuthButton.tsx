@@ -1,5 +1,4 @@
 import { Loader2 } from "lucide-react"
-import { useState } from "react"
 
 import useAuth from "@/hooks/useAuth"
 
@@ -49,11 +48,8 @@ function buildGoogleAuthUrl(clientId: string) {
 export function GoogleAuthButton() {
   const { googleLoginMutation } = useAuth()
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-  const [googleAuthUrl] = useState(() =>
-    googleClientId ? buildGoogleAuthUrl(googleClientId) : null,
-  )
 
-  if (!googleClientId || !googleAuthUrl) {
+  if (!googleClientId) {
     return (
       <button
         type="button"
@@ -68,13 +64,11 @@ export function GoogleAuthButton() {
   }
 
   return (
-    <a
-      href={googleAuthUrl}
-      aria-disabled={googleLoginMutation.isPending}
-      onClick={(event) => {
-        if (googleLoginMutation.isPending) {
-          event.preventDefault()
-        }
+    <button
+      type="button"
+      disabled={googleLoginMutation.isPending}
+      onClick={() => {
+        window.location.assign(buildGoogleAuthUrl(googleClientId))
       }}
       className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#d8ccb7] bg-white px-5 text-sm font-medium text-[#17352b] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-colors hover:bg-[#fffaf2]"
     >
@@ -86,6 +80,6 @@ export function GoogleAuthButton() {
           Lanjutkan dengan Google
         </>
       )}
-    </a>
+    </button>
   )
 }

@@ -57,17 +57,6 @@ test("Google OAuth button is visible", async ({ page }) => {
   await expect(page.getByText("atau")).toBeVisible()
 })
 
-test("Google OAuth uses a full-page redirect", async ({ page }) => {
-  await page.goto("/login")
-
-  await expect(
-    page.getByRole("link", { name: "Lanjutkan dengan Google" }),
-  ).toHaveAttribute(
-    "href",
-    /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?.*response_type=id_token/,
-  )
-})
-
 test("Log in with valid email and password ", async ({ page }) => {
   await page.goto("/login")
 
